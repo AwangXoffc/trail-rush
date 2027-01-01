@@ -25,18 +25,49 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
 
-      - name: Build game
-        run: npm run build
+      - name: Extract project and build game
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SOURCE_DIR="$GITHUB_WORKSPACE"
+
+          # Use the repository root when the complete source tree is present.
+          if [ ! -f "$SOURCE_DIR/src/main.ts" ]; then
+            ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -iname '*.zip' -print -quit)"
+            if [ -z "$ZIP_FILE" ]; then
+              echo "::error::The source folder src/ is missing. Upload the original Trail Rush ZIP to the repository root."
+              exit 1
+            fi
+
+            EXTRACT_DIR="$RUNNER_TEMP/trail-rush-source"
+            mkdir -p "$EXTRACT_DIR"
+            unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
+
+            SOURCE_DIR="$(find "$EXTRACT_DIR" -type f -path '*/src/main.ts' -print -quit | sed 's#/src/main.ts$##')"
+            if [ -z "$SOURCE_DIR" ] || [ ! -f "$SOURCE_DIR/package.json" ] || [ ! -f "$SOURCE_DIR/package-lock.json" ]; then
+              echo "::error::Could not find the complete Trail Rush project inside the uploaded ZIP."
+              exit 1
+            fi
+          fi
+
+          echo "Building project from: $SOURCE_DIR"
+          cd "$SOURCE_DIR"
+          npm ci
+          npm run build
+
+          mkdir -p "$GITHUB_WORKSPACE/_site"
+          cp -R dist/. "$GITHUB_WORKSPACE/_site/"
+          touch "$GITHUB_WORKSPACE/_site/.nojekyll"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
 
   deploy:
     environment:
