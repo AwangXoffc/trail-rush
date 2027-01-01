@@ -3,6 +3,8 @@ name: Deploy Trail Rush to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -36,7 +38,6 @@ jobs:
 
           SOURCE_DIR="$GITHUB_WORKSPACE"
 
-          # Use the repository root when the complete source tree is present.
           if [ ! -f "$SOURCE_DIR/src/main.ts" ]; then
             ZIP_FILE="$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -iname '*.zip' -print -quit)"
             if [ -z "$ZIP_FILE" ]; then
